@@ -62,14 +62,15 @@ type AuthorizingPolicyList struct {
 // AuthorizingPolicySpec is the specification of the desired behavior of the AuthorizingPolicy.
 type AuthorizingPolicySpec struct {
 	// MatchSubjects selects the subjects (users, groups, and service accounts) this policy applies to.
-	// The policy applies to a request when ANY term matches. Enrollment is explicit: an empty or
-	// omitted list is invalid. To select every subject, use a term with the requirement
-	// `{key: user, operator: In, values: ["*"]}`.
+	// The policy applies to a request when ALL requirements match. Enrollment is explicit: an empty
+	// or omitted list is invalid. To select every subject, use the requirement
+	// `{key: user, operator: In, values: ["*"]}`. To select subjects that match either of two
+	// requirements on different keys, write two policies: rules from all applicable policies merge.
 	// +listType=atomic
 	// +kubebuilder:validation:MinItems=1
-	// +kubebuilder:validation:MaxItems=8
+	// +kubebuilder:validation:MaxItems=16
 	// +required
-	MatchSubjects []SubjectSelectorTerm `json:"matchSubjects"`
+	MatchSubjects []SubjectSelectorRequirement `json:"matchSubjects"`
 
 	// MatchResources selects the resource and non-resource requests this policy applies to.
 	// +required
@@ -95,16 +96,6 @@ type AuthorizingPolicySpec struct {
 	// +kubebuilder:validation:MaxItems=64
 	// +required
 	Rules []AuthorizingRule `json:"rules"`
-}
-
-// SubjectSelectorTerm matches a subject when ALL of its requirements match.
-type SubjectSelectorTerm struct {
-	// MatchExpressions is a list of subject requirements that are ANDed.
-	// +listType=atomic
-	// +kubebuilder:validation:MinItems=1
-	// +kubebuilder:validation:MaxItems=8
-	// +required
-	MatchExpressions []SubjectSelectorRequirement `json:"matchExpressions"`
 }
 
 // SubjectSelectorKey is the subject attribute a requirement applies to.

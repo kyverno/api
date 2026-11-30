@@ -44,23 +44,13 @@ type AuthorizationNonResourceAttributes struct {
 	Verb string
 }
 
-// MatchesSubject reports whether the subject is selected by ANY term.
+// MatchesSubject reports whether ALL requirements match the subject. An empty list matches nothing.
 func (s *AuthorizingPolicySpec) MatchesSubject(subject AuthorizationSubject) bool {
-	for i := range s.MatchSubjects {
-		if s.MatchSubjects[i].Matches(subject) {
-			return true
-		}
-	}
-	return false
-}
-
-// Matches reports whether ALL requirements of the term match the subject. An empty term matches nothing.
-func (t *SubjectSelectorTerm) Matches(subject AuthorizationSubject) bool {
-	if len(t.MatchExpressions) == 0 {
+	if len(s.MatchSubjects) == 0 {
 		return false
 	}
-	for i := range t.MatchExpressions {
-		if !t.MatchExpressions[i].Matches(subject) {
+	for i := range s.MatchSubjects {
+		if !s.MatchSubjects[i].Matches(subject) {
 			return false
 		}
 	}
@@ -176,22 +166,19 @@ func (r *AuthorizingNonResourceRule) Matches(attrs AuthorizationNonResourceAttri
 // subject or request. Kyverno returns them as admission warnings; they are not validation errors.
 func (s *AuthorizingPolicySpec) BroadSelectorWarnings() []string {
 	var warnings []string
-	for i, term := range s.MatchSubjects {
-		path := fmt.Sprintf("spec.matchSubjects[%d]", i)
-		negationOnly := len(term.MatchExpressions) > 0
-		for _, req := range term.MatchExpressions {
-			if req.Key == SubjectSelectorKeyUser && req.Operator == SubjectSelectorOpIn && req.isWildcard() {
-				warnings = append(warnings, path+": term matches every subject (user In [\"*\"])")
-				negationOnly = false
-				break
-			}
-			if req.Operator != SubjectSelectorOpNotIn && req.Operator != SubjectSelectorOpDoesNotExist {
-				negationOnly = false
-			}
+	negationOnly := len(s.MatchSubjects) > 0
+	for _, req := range s.MatchSubjects {
+		if req.Key == SubjectSelectorKeyUser && req.Operator == SubjectSelectorOpIn && req.isWildcard() {
+			warnings = append(warnings, "spec.matchSubjects: matches every subject (user In [\"*\"])")
+			negationOnly = false
+			break
 		}
-		if negationOnly {
-			warnings = append(warnings, path+": term uses only NotIn/DoesNotExist requirements and matches almost every subject")
+		if req.Operator != SubjectSelectorOpNotIn && req.Operator != SubjectSelectorOpDoesNotExist {
+			negationOnly = false
 		}
+	}
+	if negationOnly {
+		warnings = append(warnings, "spec.matchSubjects: uses only NotIn/DoesNotExist requirements and matches almost every subject")
 	}
 	for i, rule := range s.MatchResources.ResourceRules {
 		allResources := slices.Contains(rule.Resources, "*") || slices.Contains(rule.Resources, "*/*")

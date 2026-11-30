@@ -75,25 +75,19 @@ func TestSubjectSelectorRequirement_Matches(t *testing.T) {
 }
 
 func TestAuthorizingPolicySpec_MatchesSubject(t *testing.T) {
+	// developers who are not cluster admins and not bob (AND)
 	spec := AuthorizingPolicySpec{
-		MatchSubjects: []SubjectSelectorTerm{
-			// developers who are not cluster admins (AND)
-			{MatchExpressions: []SubjectSelectorRequirement{
-				req(SubjectSelectorKeyGroups, SubjectSelectorOpIn, "dev"),
-				req(SubjectSelectorKeyGroups, SubjectSelectorOpNotIn, "system:masters"),
-			}},
-			// OR the builder service account
-			{MatchExpressions: []SubjectSelectorRequirement{
-				req(SubjectSelectorKeyServiceAccount, SubjectSelectorOpIn, "team-a/builder"),
-			}},
+		MatchSubjects: []SubjectSelectorRequirement{
+			req(SubjectSelectorKeyGroups, SubjectSelectorOpIn, "dev"),
+			req(SubjectSelectorKeyGroups, SubjectSelectorOpNotIn, "system:masters"),
+			req(SubjectSelectorKeyUser, SubjectSelectorOpNotIn, "bob"),
 		},
 	}
 	assert.True(t, spec.MatchesSubject(AuthorizationSubject{User: "alice", Groups: []string{"dev"}}))
 	assert.False(t, spec.MatchesSubject(AuthorizationSubject{User: "root", Groups: []string{"dev", "system:masters"}}))
-	assert.True(t, spec.MatchesSubject(AuthorizationSubject{User: "system:serviceaccount:team-a:builder"}))
-	assert.False(t, spec.MatchesSubject(AuthorizationSubject{User: "bob"}))
-	assert.False(t, (&AuthorizingPolicySpec{}).MatchesSubject(AuthorizationSubject{User: "bob"}), "no terms selects nobody")
-	assert.False(t, (&SubjectSelectorTerm{}).Matches(AuthorizationSubject{User: "bob"}), "empty term selects nobody")
+	assert.False(t, spec.MatchesSubject(AuthorizationSubject{User: "bob", Groups: []string{"dev"}}))
+	assert.False(t, spec.MatchesSubject(AuthorizationSubject{User: "carol"}))
+	assert.False(t, (&AuthorizingPolicySpec{}).MatchesSubject(AuthorizationSubject{User: "bob"}), "no requirements selects nobody")
 }
 
 func TestAuthorizingResourceRule_Matches(t *testing.T) {
@@ -155,10 +149,10 @@ func TestAuthorizingNonResourceRule_Matches(t *testing.T) {
 
 func TestAuthorizingPolicySpec_BroadSelectorWarnings(t *testing.T) {
 	narrow := AuthorizingPolicySpec{
-		MatchSubjects: []SubjectSelectorTerm{{MatchExpressions: []SubjectSelectorRequirement{
+		MatchSubjects: []SubjectSelectorRequirement{
 			req(SubjectSelectorKeyGroups, SubjectSelectorOpIn, "dev"),
 			req(SubjectSelectorKeyGroups, SubjectSelectorOpNotIn, "system:masters"),
-		}}},
+		},
 		MatchResources: AuthorizingMatchResources{
 			ResourceRules:    []AuthorizingResourceRule{{APIGroups: []string{""}, APIVersions: []string{"v1"}, Resources: []string{"pods"}, Verbs: []string{"*"}}},
 			NonResourceRules: []AuthorizingNonResourceRule{{Paths: []string{"/metrics"}, Verbs: []string{"get"}}},
@@ -167,21 +161,23 @@ func TestAuthorizingPolicySpec_BroadSelectorWarnings(t *testing.T) {
 	assert.Empty(t, narrow.BroadSelectorWarnings())
 
 	broad := AuthorizingPolicySpec{
-		MatchSubjects: []SubjectSelectorTerm{
-			{MatchExpressions: []SubjectSelectorRequirement{req(SubjectSelectorKeyUser, SubjectSelectorOpIn, "*")}},
-			{MatchExpressions: []SubjectSelectorRequirement{req(SubjectSelectorKeyGroups, SubjectSelectorOpNotIn, "system:masters")}},
-			{MatchExpressions: []SubjectSelectorRequirement{req(SubjectSelectorKeyServiceAccount, SubjectSelectorOpDoesNotExist)}},
-		},
+		MatchSubjects: []SubjectSelectorRequirement{req(SubjectSelectorKeyUser, SubjectSelectorOpIn, "*")},
 		MatchResources: AuthorizingMatchResources{
 			ResourceRules:    []AuthorizingResourceRule{{APIGroups: []string{"*"}, APIVersions: []string{"*"}, Resources: []string{"*/*"}, Verbs: []string{"*"}}},
 			NonResourceRules: []AuthorizingNonResourceRule{{Paths: []string{"/*"}, Verbs: []string{"get"}}},
 		},
 	}
 	assert.Equal(t, []string{
-		`spec.matchSubjects[0]: term matches every subject (user In ["*"])`,
-		"spec.matchSubjects[1]: term uses only NotIn/DoesNotExist requirements and matches almost every subject",
-		"spec.matchSubjects[2]: term uses only NotIn/DoesNotExist requirements and matches almost every subject",
+		`spec.matchSubjects: matches every subject (user In ["*"])`,
 		"spec.matchResources.resourceRules[0]: rule matches every verb on every resource",
 		"spec.matchResources.nonResourceRules[0]: rule matches every non-resource path",
 	}, broad.BroadSelectorWarnings())
+
+	negationOnly := AuthorizingPolicySpec{MatchSubjects: []SubjectSelectorRequirement{
+		req(SubjectSelectorKeyGroups, SubjectSelectorOpNotIn, "system:masters"),
+		req(SubjectSelectorKeyServiceAccount, SubjectSelectorOpDoesNotExist),
+	}}
+	assert.Equal(t, []string{
+		"spec.matchSubjects: uses only NotIn/DoesNotExist requirements and matches almost every subject",
+	}, negationOnly.BroadSelectorWarnings())
 }

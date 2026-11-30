@@ -2782,16 +2782,17 @@ AuthorizingPolicySpec
 <td>
 <code>matchSubjects</code><br/>
 <em>
-<a href="#policies.kyverno.io/v1alpha1.SubjectSelectorTerm">
-[]SubjectSelectorTerm
+<a href="#policies.kyverno.io/v1alpha1.SubjectSelectorRequirement">
+[]SubjectSelectorRequirement
 </a>
 </em>
 </td>
 <td>
 <p>MatchSubjects selects the subjects (users, groups, and service accounts) this policy applies to.
-The policy applies to a request when ANY term matches. Enrollment is explicit: an empty or
-omitted list is invalid. To select every subject, use a term with the requirement
-<code>{key: user, operator: In, values: [&quot;*&quot;]}</code>.</p>
+The policy applies to a request when ALL requirements match. Enrollment is explicit: an empty
+or omitted list is invalid. To select every subject, use the requirement
+<code>{key: user, operator: In, values: [&quot;*&quot;]}</code>. To select subjects that match either of two
+requirements on different keys, write two policies: rules from all applicable policies merge.</p>
 </td>
 </tr>
 <tr>
@@ -4703,16 +4704,17 @@ matches ANY resource rule (resource requests) or ANY non-resource rule (non-reso
 <td>
 <code>matchSubjects</code><br/>
 <em>
-<a href="#policies.kyverno.io/v1alpha1.SubjectSelectorTerm">
-[]SubjectSelectorTerm
+<a href="#policies.kyverno.io/v1alpha1.SubjectSelectorRequirement">
+[]SubjectSelectorRequirement
 </a>
 </em>
 </td>
 <td>
 <p>MatchSubjects selects the subjects (users, groups, and service accounts) this policy applies to.
-The policy applies to a request when ANY term matches. Enrollment is explicit: an empty or
-omitted list is invalid. To select every subject, use a term with the requirement
-<code>{key: user, operator: In, values: [&quot;*&quot;]}</code>.</p>
+The policy applies to a request when ALL requirements match. Enrollment is explicit: an empty
+or omitted list is invalid. To select every subject, use the requirement
+<code>{key: user, operator: In, values: [&quot;*&quot;]}</code>. To select subjects that match either of two
+requirements on different keys, write two policies: rules from all applicable policies merge.</p>
 </td>
 </tr>
 <tr>
@@ -7940,7 +7942,7 @@ string
 </h3>
 <p>
 (<em>Appears on:</em>
-<a href="#policies.kyverno.io/v1alpha1.SubjectSelectorTerm">SubjectSelectorTerm</a>)
+<a href="#policies.kyverno.io/v1alpha1.AuthorizingPolicySpec">AuthorizingPolicySpec</a>)
 </p>
 <p>
 <p>SubjectSelectorRequirement is a selector requirement over a subject attribute.</p>
@@ -8000,39 +8002,6 @@ SubjectSelectorOperator
 <td>
 <em>(Optional)</em>
 <p>Values is the set of values for In and NotIn. It must be empty for Exists and DoesNotExist.</p>
-</td>
-</tr>
-</tbody>
-</table>
-<hr />
-<h3 id="policies.kyverno.io/v1alpha1.SubjectSelectorTerm">SubjectSelectorTerm
-</h3>
-<p>
-(<em>Appears on:</em>
-<a href="#policies.kyverno.io/v1alpha1.AuthorizingPolicySpec">AuthorizingPolicySpec</a>)
-</p>
-<p>
-<p>SubjectSelectorTerm matches a subject when ALL of its requirements match.</p>
-</p>
-<table class="table table-striped">
-<thead class="thead-dark">
-<tr>
-<th>Field</th>
-<th>Description</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>
-<code>matchExpressions</code><br/>
-<em>
-<a href="#policies.kyverno.io/v1alpha1.SubjectSelectorRequirement">
-[]SubjectSelectorRequirement
-</a>
-</em>
-</td>
-<td>
-<p>MatchExpressions is a list of subject requirements that are ANDed.</p>
 </td>
 </tr>
 </tbody>
