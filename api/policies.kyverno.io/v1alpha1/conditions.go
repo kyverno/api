@@ -25,8 +25,9 @@ type ConditionStatus struct {
 	// +optional
 	Conditions []metav1.Condition `json:"conditions,omitempty"`
 
-	// Message is a human readable message indicating details about the generation of ValidatingAdmissionPolicy/MutatingAdmissionPolicy
-	// It is an empty string when ValidatingAdmissionPolicy/MutatingAdmissionPolicy is successfully generated.
+	// Message is a human-readable message with details about the policy status, such as a compilation
+	// error or a failure to generate a ValidatingAdmissionPolicy or MutatingAdmissionPolicy.
+	// It is an empty string when there is nothing to report.
 	// +optional
 	Message string `json:"message"`
 }

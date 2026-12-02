@@ -144,7 +144,7 @@ const SubjectSelectorWildcard = "*"
 // +kubebuilder:validation:XValidation:rule="self.operator in ['In', 'NotIn'] ? (has(self.values) && size(self.values) > 0) : (!has(self.values) || size(self.values) == 0)",message="values must be non-empty for In and NotIn, and empty for Exists and DoesNotExist"
 // +kubebuilder:validation:XValidation:rule="self.key != 'user' || self.operator in ['In', 'NotIn']",message="the user key supports only the In and NotIn operators"
 // +kubebuilder:validation:XValidation:rule="!has(self.values) || !self.values.exists(v, v == '*') || (self.operator == 'In' && size(self.values) == 1)",message="the wildcard value \"*\" is valid only as the single value of an In requirement"
-// +kubebuilder:validation:XValidation:rule="self.key != 'serviceAccount' || !has(self.values) || self.values.all(v, v == '*' || v.matches('^[a-z0-9]([-a-z0-9]*[a-z0-9])?/[a-z0-9]([-a-z0-9.]*[a-z0-9])?$'))",message="serviceAccount values must be \"*\" or of the form <namespace>/<name>"
+// +kubebuilder:validation:XValidation:rule="self.key != 'serviceAccount' || !has(self.values) || self.values.all(v, v == '*' || v.matches('^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?/[a-z0-9]([-a-z0-9]*[a-z0-9])?([.][a-z0-9]([-a-z0-9]*[a-z0-9])?)*$'))",message="serviceAccount values must be \"*\" or of the form <namespace>/<name>, where namespace is a DNS label and name is a DNS subdomain"
 type SubjectSelectorRequirement struct {
 	// Key is the subject attribute: user, groups, or serviceAccount.
 	// +required
@@ -201,10 +201,12 @@ type AuthorizingResourceRule struct {
 	// "pods" matches pods but not its subresources, "pods/exec" matches one subresource,
 	// "pods/*" matches pods and all of its subresources, "*/scale" matches the scale subresource
 	// of every resource, "*" matches every resource but no subresources, and "*/*" matches everything.
+	// An entry contains at most one "/".
 	// +listType=atomic
 	// +kubebuilder:validation:MinItems=1
 	// +kubebuilder:validation:MaxItems=32
 	// +kubebuilder:validation:items:MinLength=1
+	// +kubebuilder:validation:items:Pattern=`^[^/]+(/[^/]+)?$`
 	// +required
 	Resources []string `json:"resources"`
 

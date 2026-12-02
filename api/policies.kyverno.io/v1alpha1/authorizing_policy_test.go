@@ -64,6 +64,11 @@ func TestSubjectSelectorRequirement_Matches(t *testing.T) {
 		{"sa Exists user", req(SubjectSelectorKeyServiceAccount, SubjectSelectorOpExists), alice, false},
 		{"sa DoesNotExist", req(SubjectSelectorKeyServiceAccount, SubjectSelectorOpDoesNotExist), alice, true},
 		{"sa DoesNotExist sa", req(SubjectSelectorKeyServiceAccount, SubjectSelectorOpDoesNotExist), sa, false},
+		// a wildcard is valid only as the single value of an In requirement
+		{"user In wildcard with other value", req(SubjectSelectorKeyUser, SubjectSelectorOpIn, "*", "alice"), alice, false},
+		{"user NotIn wildcard", req(SubjectSelectorKeyUser, SubjectSelectorOpNotIn, "*"), alice, false},
+		{"groups In wildcard with other value", req(SubjectSelectorKeyGroups, SubjectSelectorOpIn, "dev", "*"), alice, false},
+		{"sa NotIn wildcard", req(SubjectSelectorKeyServiceAccount, SubjectSelectorOpNotIn, "*"), alice, false},
 		{"unknown key", req("uid", SubjectSelectorOpIn, "*"), alice, false},
 		{"unknown operator", req(SubjectSelectorKeyUser, "Equals", "alice"), alice, false},
 	}
@@ -115,6 +120,11 @@ func TestAuthorizingResourceRule_Matches(t *testing.T) {
 		{"any resource scale not parent", rule("*/scale"), pods, false},
 		{"star excludes subresources", rule("*"), withSub(pods, "exec"), false},
 		{"star star", rule("*/*"), withSub(pods, "exec"), true},
+		{"star star parent", rule("*/*"), pods, true},
+		{"extra slash rejected", rule("pods/exec/anything"), withSub(pods, "exec"), false},
+		{"extra slash rejected parent", rule("pods/exec/anything"), pods, false},
+		{"empty subresource rejected", rule("pods/"), pods, false},
+		{"empty resource rejected", rule("/exec"), withSub(pods, "exec"), false},
 		{"group mismatch", AuthorizingResourceRule{APIGroups: []string{"apps"}, APIVersions: []string{"*"}, Resources: []string{"*"}, Verbs: []string{"*"}}, pods, false},
 		{"version mismatch", AuthorizingResourceRule{APIGroups: []string{""}, APIVersions: []string{"v2"}, Resources: []string{"*"}, Verbs: []string{"*"}}, pods, false},
 		{"verb mismatch", AuthorizingResourceRule{APIGroups: []string{""}, APIVersions: []string{"*"}, Resources: []string{"*"}, Verbs: []string{"get"}}, pods, false},
@@ -180,4 +190,25 @@ func TestAuthorizingPolicySpec_BroadSelectorWarnings(t *testing.T) {
 	assert.Equal(t, []string{
 		"spec.matchSubjects: uses only NotIn/DoesNotExist requirements and matches almost every subject",
 	}, negationOnly.BroadSelectorWarnings())
+
+	// Requirements are ANDed, so another requirement narrows the wildcard.
+	wildcardAndGroup := AuthorizingPolicySpec{MatchSubjects: []SubjectSelectorRequirement{
+		req(SubjectSelectorKeyUser, SubjectSelectorOpIn, "*"),
+		req(SubjectSelectorKeyGroups, SubjectSelectorOpIn, "dev"),
+	}}
+	assert.Empty(t, wildcardAndGroup.BroadSelectorWarnings())
+
+	wildcardAndNegation := AuthorizingPolicySpec{MatchSubjects: []SubjectSelectorRequirement{
+		req(SubjectSelectorKeyUser, SubjectSelectorOpIn, "*"),
+		req(SubjectSelectorKeyGroups, SubjectSelectorOpNotIn, "system:masters"),
+	}}
+	assert.Equal(t, []string{
+		"spec.matchSubjects: uses only NotIn/DoesNotExist requirements and matches almost every subject",
+	}, wildcardAndNegation.BroadSelectorWarnings())
+
+	mixed := AuthorizingPolicySpec{MatchSubjects: []SubjectSelectorRequirement{
+		req(SubjectSelectorKeyGroups, SubjectSelectorOpNotIn, "system:masters"),
+		req(SubjectSelectorKeyServiceAccount, SubjectSelectorOpExists),
+	}}
+	assert.Empty(t, mixed.BroadSelectorWarnings())
 }

@@ -61,8 +61,17 @@ func (r *SubjectSelectorRequirement) isWildcard() bool {
 	return len(r.Values) == 1 && r.Values[0] == SubjectSelectorWildcard
 }
 
+// hasMisplacedWildcard reports whether the wildcard appears anywhere other than as the single value
+// of an In requirement. CRD validation rejects that form, but Matches can be called on unvalidated values.
+func (r *SubjectSelectorRequirement) hasMisplacedWildcard() bool {
+	return slices.Contains(r.Values, SubjectSelectorWildcard) && (r.Operator != SubjectSelectorOpIn || !r.isWildcard())
+}
+
 // Matches reports whether the requirement matches the subject. Invalid requirements never match.
 func (r *SubjectSelectorRequirement) Matches(subject AuthorizationSubject) bool {
+	if r.hasMisplacedWildcard() {
+		return false
+	}
 	switch r.Key {
 	case SubjectSelectorKeyUser:
 		switch r.Operator {
@@ -131,8 +140,7 @@ func (r *AuthorizingResourceRule) Matches(attrs AuthorizationResourceAttributes)
 		return false
 	}
 	if !slices.ContainsFunc(r.Resources, func(entry string) bool {
-		resource, subresource, _ := strings.Cut(entry, "/")
-		return (resource == "*" || resource == attrs.Resource) && (subresource == "*" || subresource == attrs.Subresource)
+		return matchesResourceEntry(entry, attrs.Resource, attrs.Subresource)
 	}) {
 		return false
 	}
@@ -147,6 +155,23 @@ func (r *AuthorizingResourceRule) Matches(attrs AuthorizationResourceAttributes)
 		}
 	}
 	return true
+}
+
+// matchesResourceEntry matches one resources entry: `resource` selects the parent only,
+// `resource/sub` selects one subresource, and `resource/*` selects the parent and every subresource.
+// Malformed entries, such as `pods/exec/x`, `pods/`, or `/exec`, never match.
+func matchesResourceEntry(entry, resource, subresource string) bool {
+	entryResource, entrySub, hasSub := strings.Cut(entry, "/")
+	if entryResource == "" || (hasSub && (entrySub == "" || strings.Contains(entrySub, "/"))) {
+		return false
+	}
+	if entryResource != "*" && entryResource != resource {
+		return false
+	}
+	if !hasSub {
+		return subresource == ""
+	}
+	return entrySub == "*" || entrySub == subresource
 }
 
 // Matches reports whether the non-resource request matches the rule.
@@ -166,18 +191,21 @@ func (r *AuthorizingNonResourceRule) Matches(attrs AuthorizationNonResourceAttri
 // subject or request. Kyverno returns them as admission warnings; they are not validation errors.
 func (s *AuthorizingPolicySpec) BroadSelectorWarnings() []string {
 	var warnings []string
-	negationOnly := len(s.MatchSubjects) > 0
+	// Requirements are ANDed, so `user In ["*"]` narrows nothing: the selector is broad when the
+	// remaining requirements are absent (every subject) or all negative (almost every subject).
+	var narrowing []SubjectSelectorRequirement
 	for _, req := range s.MatchSubjects {
-		if req.Key == SubjectSelectorKeyUser && req.Operator == SubjectSelectorOpIn && req.isWildcard() {
-			warnings = append(warnings, "spec.matchSubjects: matches every subject (user In [\"*\"])")
-			negationOnly = false
-			break
-		}
-		if req.Operator != SubjectSelectorOpNotIn && req.Operator != SubjectSelectorOpDoesNotExist {
-			negationOnly = false
+		if req.Key != SubjectSelectorKeyUser || req.Operator != SubjectSelectorOpIn || !req.isWildcard() {
+			narrowing = append(narrowing, req)
 		}
 	}
-	if negationOnly {
+	switch {
+	case len(s.MatchSubjects) == 0:
+	case len(narrowing) == 0:
+		warnings = append(warnings, "spec.matchSubjects: matches every subject (user In [\"*\"])")
+	case !slices.ContainsFunc(narrowing, func(req SubjectSelectorRequirement) bool {
+		return req.Operator != SubjectSelectorOpNotIn && req.Operator != SubjectSelectorOpDoesNotExist
+	}):
 		warnings = append(warnings, "spec.matchSubjects: uses only NotIn/DoesNotExist requirements and matches almost every subject")
 	}
 	for i, rule := range s.MatchResources.ResourceRules {
