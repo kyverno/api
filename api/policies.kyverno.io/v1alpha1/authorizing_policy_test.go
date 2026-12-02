@@ -64,6 +64,9 @@ func TestSubjectSelectorRequirement_Matches(t *testing.T) {
 		{"sa Exists user", req(SubjectSelectorKeyServiceAccount, SubjectSelectorOpExists), alice, false},
 		{"sa DoesNotExist", req(SubjectSelectorKeyServiceAccount, SubjectSelectorOpDoesNotExist), alice, true},
 		{"sa DoesNotExist sa", req(SubjectSelectorKeyServiceAccount, SubjectSelectorOpDoesNotExist), sa, false},
+		// Exists and DoesNotExist must have no values
+		{"groups Exists with values", req(SubjectSelectorKeyGroups, SubjectSelectorOpExists, "dev"), alice, false},
+		{"sa DoesNotExist with values", req(SubjectSelectorKeyServiceAccount, SubjectSelectorOpDoesNotExist, "ns/sa"), alice, false},
 		// a wildcard is valid only as the single value of an In requirement
 		{"user In wildcard with other value", req(SubjectSelectorKeyUser, SubjectSelectorOpIn, "*", "alice"), alice, false},
 		{"user NotIn wildcard", req(SubjectSelectorKeyUser, SubjectSelectorOpNotIn, "*"), alice, false},

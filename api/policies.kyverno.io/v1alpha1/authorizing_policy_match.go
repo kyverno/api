@@ -72,6 +72,10 @@ func (r *SubjectSelectorRequirement) Matches(subject AuthorizationSubject) bool 
 	if r.hasMisplacedWildcard() {
 		return false
 	}
+	// CRD validation requires Exists and DoesNotExist to have no values.
+	if (r.Operator == SubjectSelectorOpExists || r.Operator == SubjectSelectorOpDoesNotExist) && len(r.Values) > 0 {
+		return false
+	}
 	switch r.Key {
 	case SubjectSelectorKeyUser:
 		switch r.Operator {
