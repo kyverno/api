@@ -2165,9 +2165,12 @@ The exception must still be accepted by the exceptionNamespace setting, so this 
 <em>(Optional)</em>
 <p>Validations are compensating controls that must be satisfied for this exception to be
 granted. They are evaluated only for resources that already matched MatchConditions.
-If any expression evaluates to false, the exception is not granted and the resource is
-rejected with that validation&rsquo;s message.
-Only honored for exceptions referencing a ValidatingPolicy.</p>
+If any expression evaluates to false or fails to evaluate, this exception is not granted
+and the policy is evaluated as usual: a resource that complies with the policy, or that is
+covered by another exception, is still allowed. If the policy then fails, that validation&rsquo;s
+message is reported instead of the policy&rsquo;s message.
+Only honored for exceptions referencing a ValidatingPolicy or NamespacedValidatingPolicy;
+ignored for other policy kinds.</p>
 </td>
 </tr>
 <tr>
@@ -3812,9 +3815,12 @@ The exception must still be accepted by the exceptionNamespace setting, so this 
 <em>(Optional)</em>
 <p>Validations are compensating controls that must be satisfied for this exception to be
 granted. They are evaluated only for resources that already matched MatchConditions.
-If any expression evaluates to false, the exception is not granted and the resource is
-rejected with that validation&rsquo;s message.
-Only honored for exceptions referencing a ValidatingPolicy.</p>
+If any expression evaluates to false or fails to evaluate, this exception is not granted
+and the policy is evaluated as usual: a resource that complies with the policy, or that is
+covered by another exception, is still allowed. If the policy then fails, that validation&rsquo;s
+message is reported instead of the policy&rsquo;s message.
+Only honored for exceptions referencing a ValidatingPolicy or NamespacedValidatingPolicy;
+ignored for other policy kinds.</p>
 </td>
 </tr>
 <tr>
@@ -7003,9 +7009,12 @@ The exception must still be accepted by the exceptionNamespace setting, so this 
 <em>(Optional)</em>
 <p>Validations are compensating controls that must be satisfied for this exception to be
 granted. They are evaluated only for resources that already matched MatchConditions.
-If any expression evaluates to false, the exception is not granted and the resource is
-rejected with that validation&rsquo;s message.
-Only honored for exceptions referencing a ValidatingPolicy.</p>
+If any expression evaluates to false or fails to evaluate, this exception is not granted
+and the policy is evaluated as usual: a resource that complies with the policy, or that is
+covered by another exception, is still allowed. If the policy then fails, that validation&rsquo;s
+message is reported instead of the policy&rsquo;s message.
+Only honored for exceptions referencing a ValidatingPolicy or NamespacedValidatingPolicy;
+ignored for other policy kinds.</p>
 </td>
 </tr>
 <tr>
@@ -10158,9 +10167,12 @@ The exception must still be accepted by the exceptionNamespace setting, so this 
 <em>(Optional)</em>
 <p>Validations are compensating controls that must be satisfied for this exception to be
 granted. They are evaluated only for resources that already matched MatchConditions.
-If any expression evaluates to false, the exception is not granted and the resource is
-rejected with that validation&rsquo;s message.
-Only honored for exceptions referencing a ValidatingPolicy.</p>
+If any expression evaluates to false or fails to evaluate, this exception is not granted
+and the policy is evaluated as usual: a resource that complies with the policy, or that is
+covered by another exception, is still allowed. If the policy then fails, that validation&rsquo;s
+message is reported instead of the policy&rsquo;s message.
+Only honored for exceptions referencing a ValidatingPolicy or NamespacedValidatingPolicy;
+ignored for other policy kinds.</p>
 </td>
 </tr>
 <tr>

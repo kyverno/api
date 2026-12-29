@@ -51,9 +51,12 @@ type PolicyExceptionSpec struct {
 
 	// Validations are compensating controls that must be satisfied for this exception to be
 	// granted. They are evaluated only for resources that already matched MatchConditions.
-	// If any expression evaluates to false, the exception is not granted and the resource is
-	// rejected with that validation's message.
-	// Only honored for exceptions referencing a ValidatingPolicy.
+	// If any expression evaluates to false or fails to evaluate, this exception is not granted
+	// and the policy is evaluated as usual: a resource that complies with the policy, or that is
+	// covered by another exception, is still allowed. If the policy then fails, that validation's
+	// message is reported instead of the policy's message.
+	// Only honored for exceptions referencing a ValidatingPolicy or NamespacedValidatingPolicy;
+	// ignored for other policy kinds.
 	// +optional
 	// +listType=atomic
 	Validations []admissionregistrationv1.Validation `json:"validations,omitempty"`
