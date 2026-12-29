@@ -163,7 +163,13 @@ helm-test: $(HELM) ## Test helm chart
 	test "$$(grep -c '^  labels:$$' "$$tmp")" -eq 0; \
 	test "$$(grep -c '^  annotations:$$' "$$tmp")" -eq 0; \
 	test "$$(grep -c '^    test: foo$$' "$$custom")" -eq "$$expected"; \
-	test "$$(grep -c '^    test: bar$$' "$$custom")" -eq "$$expected"
+	test "$$(grep -c '^    test: bar$$' "$$custom")" -eq "$$expected"; \
+	for invalid in labels=foo annotations=foo labels.test=1 annotations.test=true unknown=foo; do \
+		if err=$$($(HELM) template kyverno-api charts/kyverno-api --set "$$invalid" 2>&1 >/dev/null); then \
+			echo "values.schema.json must reject --set $$invalid" >&2; exit 1; \
+		fi; \
+		echo "$$err" | grep -q "specifications of the schema" || { echo "$$err" >&2; exit 1; }; \
+	done
 
 ##################
 # VERIFY CODEGEN #
